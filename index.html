@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Personalised Invitation</title>
+<!-- Everything is bundled locally: no CDN / Google Fonts needed at runtime -->
+<script src="assets/pdf-lib.min.js"></script>
+<style>
+  @font-face{font-family:"Cormorant Garamond";font-style:normal;font-weight:400 600;font-display:swap;
+    src:url(assets/fonts/cormorant-latin.woff2) format("woff2")}
+  @font-face{font-family:"Kalam";font-style:normal;font-weight:700;font-display:swap;
+    src:url(assets/fonts/kalam-700-latin.woff2) format("woff2");
+    unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+  @font-face{font-family:"Kalam";font-style:normal;font-weight:700;font-display:swap;
+    src:url(assets/fonts/kalam-700-devanagari.woff2) format("woff2");
+    unicode-range:U+0900-097F,U+1CD0-1CF4,U+1CF7-1CF9,U+200C-200D,U+20A8,U+20B9,U+20F0,U+25CC,U+A830-A839,U+A8E0-A8FF}
+  @font-face{font-family:"Tiro Devanagari Hindi";font-style:normal;font-weight:400;font-display:swap;
+    src:url(assets/fonts/tiro-devanagari.woff2) format("woff2");
+    unicode-range:U+0900-097F,U+1CD0-1CF4,U+1CF7-1CF9,U+200C-200D,U+20A8,U+20B9,U+20F0,U+25CC,U+A830-A839,U+A8E0-A8FF}
+  :root{
+    --ivory:#fbf4e4; --gold:#b8862f; --gold-light:#e3b862; --gold-deep:#8a6120;
+    --maroon:#5b1620; --ink:#4a2a20;
+    --serif:"Cormorant Garamond",Georgia,serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:var(--serif);font-size:1.15rem;color:var(--ink);background:var(--ivory);line-height:1.5}
+  main{max-width:980px;margin:0 auto;padding:2rem 16px 4rem}
+  h1{font-weight:600;color:var(--maroon);font-size:clamp(1.9rem,5vw,2.6rem);text-align:center;margin:.2rem 0 1.5rem}
+  .card{background:#fff9ee;border:1px solid var(--gold-light);border-radius:10px;padding:1.25rem;margin-bottom:1.25rem;box-shadow:0 2px 10px rgba(138,97,32,.08)}
+  .card h2{font-size:1rem;letter-spacing:.15em;text-transform:uppercase;color:var(--gold-deep);margin:0 0 .8rem;font-weight:600}
+  label{display:block;font-weight:600;color:var(--maroon);margin-bottom:.3rem}
+  .hint{font-weight:400;color:#7a5a40;font-size:.95rem}
+  input[type=text]{width:100%;font:inherit;font-family:"Kalam",var(--serif);font-size:1.2rem;padding:.55rem .8rem;border:1px solid var(--gold);border-radius:6px;background:#fff;color:var(--ink)}
+  input[type=text]:focus{outline:2px solid var(--gold-light);outline-offset:1px}
+  .field{margin-top:.9rem}
+  .check{display:flex;gap:.5rem;align-items:center;font-weight:400;color:var(--ink);margin:0;cursor:pointer}
+  .check input{width:18px;height:18px;accent-color:var(--maroon)}
+  .row{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;margin-top:1rem}
+  button,.btn{font:inherit;font-size:1.05rem;font-weight:600;padding:.6rem 1.2rem;border-radius:6px;border:1px solid var(--maroon);background:var(--maroon);color:#fff;cursor:pointer;text-decoration:none;display:inline-block}
+  button.secondary,.btn.secondary{background:transparent;color:var(--maroon)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .status{font-size:1rem;margin:.6rem 0 0;color:var(--gold-deep)}
+  .status.ok{color:#2f6b2f}
+  .status.err{color:#a3262f}
+  [hidden]{display:none !important}
+  .preview-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:1rem}
+  .preview-grid img{width:100%;border:1px solid var(--gold-light);border-radius:6px;background:#fff}
+  .preview-grid iframe{width:100%;height:640px;border:1px solid var(--gold-light);border-radius:6px;background:#fff}
+  @media (max-width:720px){
+    .preview-grid{grid-template-columns:1fr}
+    .preview-grid iframe{display:none}
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Wedding Invitation</h1>
+
+  <!-- Shown only if invitation.pdf could not be loaded automatically -->
+  <section class="card" id="pdfCard" hidden>
+    <h2>Invitation PDF</h2>
+    <p id="pdfStatus" class="status"></p>
+    <div class="row">
+      <label class="btn secondary" style="margin:0">
+        Choose PDF…
+        <input id="pdfInput" type="file" accept="application/pdf" hidden>
+      </label>
+    </div>
+  </section>
+
+  <form id="nameForm" class="card">
+    <h2>Guest</h2>
+    <label for="guestName">Name</label>
+    <input id="guestName" type="text" placeholder="e.g. Mr. Sunder Lal Pal" autocomplete="off" required maxlength="60">
+    <div class="field">
+      <label class="check"><input id="withFamily" type="checkbox" checked> &amp; Family</label>
+    </div>
+    <div class="field">
+      <label for="guestPlace">Village / city <span class="hint">(optional)</span></label>
+      <input id="guestPlace" type="text" placeholder="e.g. Pipri" autocomplete="off" maxlength="60">
+    </div>
+    <div class="row">
+      <button id="generateBtn" type="submit" disabled>Generate PDF</button>
+    </div>
+    <p id="genStatus" class="status"></p>
+  </form>
+
+  <section class="card" id="previewCard" hidden>
+    <h2>Preview &amp; download</h2>
+    <div class="preview-grid">
+      <div>
+        <img id="coverPreview" alt="Preview of the name page">
+      </div>
+      <div>
+        <iframe id="pdfPreview" title="Full PDF preview"></iframe>
+      </div>
+    </div>
+    <div class="row">
+      <a id="downloadBtn" class="btn" download>Download PDF</a>
+      <a id="openBtn" class="btn secondary" target="_blank" rel="noopener">Open full PDF</a>
+    </div>
+  </section>
+</main>
+
+<script>
+const COVER = { blessing: "॥ श्री गणेशाय नमः ॥", toLine: "To,", family: "& Family" };
+const DEFAULT_PDF = "invitation.pdf";
+const GANESHA_IMG = "assets/ganesha.jpg";
+
+const $ = id => document.getElementById(id);
+const C = { gold:"#b8862f", maroon:"#5b1620", ink:"#4a2a20", handInk:"#1f2f6b" };
+const HAND = '"Kalam", cursive';
+const SERIF = '"Cormorant Garamond", Georgia, serif';
+const DEVA = '"Tiro Devanagari Hindi", "Kohinoor Devanagari", serif';
+
+let invitationBytes = null, pageSize = null, currentUrl = null;
+
+function setStatus(el, msg, kind){ el.textContent = msg; el.className = "status" + (kind ? " " + kind : ""); }
+
+/* ---------- Ganesh ji image ---------- */
+const ganeshaReady = new Promise(resolve => {
+  const img = new Image();
+  img.onload = () => resolve(img);
+  img.onerror = () => resolve(null);
+  img.src = GANESHA_IMG;
+});
+
+/* ---------- Load invitation PDF ---------- */
+async function useInvitation(bytes, label){
+  try{
+    const doc = await PDFLib.PDFDocument.load(bytes);
+    const { width, height } = doc.getPage(0).getSize();
+    invitationBytes = bytes; pageSize = { w: width, h: height };
+    setStatus($("pdfStatus"), `Loaded ${label}.`, "ok");
+    $("generateBtn").disabled = false;
+    return true;
+  }catch(e){
+    setStatus($("pdfStatus"), `Could not read ${label} as a PDF (${e.message}).`, "err");
+    return false;
+  }
+}
+(async () => {
+  let ok = false;
+  try{
+    const r = await fetch(DEFAULT_PDF);
+    if(r.ok) ok = await useInvitation(await r.arrayBuffer(), DEFAULT_PDF);
+  }catch{}
+  if(!ok){
+    $("pdfCard").hidden = false;
+    if(!$("pdfStatus").textContent) setStatus($("pdfStatus"), `Could not load ${DEFAULT_PDF} automatically. Choose your invitation PDF.`);
+  }
+})();
+$("pdfInput").addEventListener("change", async e => {
+  const f = e.target.files[0];
+  if(f) await useInvitation(await f.arrayBuffer(), f.name);
+});
+
+/* ---------- The name page ---------- */
+function fitFont(ctx, text, family, weight, maxSize, maxWidth){
+  let size = maxSize;
+  for(;;){
+    ctx.font = `${weight} ${size}px ${family}`;
+    if(ctx.measureText(text).width <= maxWidth || size <= 10) return size;
+    size -= 1;
+  }
+}
+
+// Marigold string along a quadratic curve (the mala / toran from the invitation)
+function garland(ctx, x0, y0, cx, cy, x1, y1, r){
+  const pt = t => [ (1-t)*(1-t)*x0 + 2*(1-t)*t*cx + t*t*x1, (1-t)*(1-t)*y0 + 2*(1-t)*t*cy + t*t*y1 ];
+  let len = 0, prev = pt(0);
+  for(let i = 1; i <= 100; i++){ const p = pt(i/100); len += Math.hypot(p[0]-prev[0], p[1]-prev[1]); prev = p; }
+  const n = Math.max(2, Math.round(len / (r*1.55)));
+  for(let i = 0; i <= n; i++){
+    const [x, y] = pt(i/n);
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2);
+    ctx.fillStyle = i % 4 === 0 ? "#d9480f" : (i % 2 ? "#f5a300" : "#f08c00"); ctx.fill();
+    ctx.beginPath(); ctx.arc(x - r*0.25, y - r*0.25, r*0.35, 0, Math.PI*2);
+    ctx.fillStyle = "rgba(255,230,150,.55)"; ctx.fill();
+  }
+}
+function bell(ctx, x, y, s){
+  ctx.fillStyle = "#c9a24a";
+  ctx.beginPath();
+  ctx.moveTo(x - s, y + s*1.4);
+  ctx.quadraticCurveTo(x - s, y, x, y);
+  ctx.quadraticCurveTo(x + s, y, x + s, y + s*1.4);
+  ctx.closePath(); ctx.fill();
+  ctx.fillRect(x - s*1.15, y + s*1.3, s*2.3, s*0.25);
+  ctx.beginPath(); ctx.arc(x, y + s*1.75, s*0.25, 0, Math.PI*2); ctx.fillStyle = "#7a5a20"; ctx.fill();
+}
+function drawMala(ctx, W, H, u){
+  const top = u*5.2, r = u*0.95, cx = W/2;
+  garland(ctx, u*5.5, top, W*0.27, top + u*6.5, cx, top, r);
+  garland(ctx, cx, top, W*0.73, top + u*6.5, W - u*5.5, top, r);
+  garland(ctx, u*5.5, top, u*5.5, H*0.25, u*5.5, H*0.42, r);
+  garland(ctx, W - u*5.5, top, W - u*5.5, H*0.25, W - u*5.5, H*0.42, r);
+  [W*0.17, W*0.83].forEach(x => {
+    garland(ctx, x, top + u*5, x, top + u*8, x, top + u*11, r*0.8);
+    bell(ctx, x, top + u*12, u*1.9);
+  });
+  [[u*5.5, top], [W - u*5.5, top]].forEach(([x, y]) => {
+    ctx.beginPath(); ctx.arc(x, y, u*1.2, 0, Math.PI*2); ctx.fillStyle = "#c9a24a"; ctx.fill();
+  });
+  ctx.beginPath(); ctx.arc(cx, top, u*1.3, 0, Math.PI*2); ctx.fillStyle = "#c9a24a"; ctx.fill();
+  ctx.beginPath(); ctx.arc(cx, top, u*0.6, 0, Math.PI*2); ctx.fillStyle = "#a61e2d"; ctx.fill();
+}
+
+// Arch shape (rounded top), like the frame on the invitation
+function archPath(ctx, x, y, w, h){
+  const r = w / 2;
+  ctx.beginPath();
+  ctx.moveTo(x, y + h);
+  ctx.lineTo(x, y + r);
+  ctx.arc(x + r, y + r, r, Math.PI, 0);
+  ctx.lineTo(x + w, y + h);
+  ctx.closePath();
+}
+
+function drawCover(d, ganesha){
+  const SCALE = 3;
+  const W = Math.round(pageSize.w * SCALE), H = Math.round(pageSize.h * SCALE);
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const ctx = c.getContext("2d");
+  const u = W / 100;
+
+  // paper + gold frame
+  ctx.fillStyle = "#fbf3e3"; ctx.fillRect(0, 0, W, H);
+  const g = ctx.createRadialGradient(W/2, H/2, 0, W/2, H/2, Math.max(W, H)*0.7);
+  g.addColorStop(0, "rgba(255,252,244,.9)"); g.addColorStop(1, "rgba(240,222,186,.5)");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = C.gold;
+  ctx.lineWidth = u*0.45; ctx.strokeRect(u*2.6, u*2.6, W - u*5.2, H - u*5.2);
+  ctx.lineWidth = u*0.15; ctx.strokeRect(u*3.9, u*3.9, W - u*7.8, H - u*7.8);
+
+  // mala + blessing
+  drawMala(ctx, W, H, u);
+  ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = C.maroon;
+  ctx.font = `${u*3.6}px ${DEVA}`;
+  ctx.fillText(COVER.blessing, W/2, H*0.10);
+
+  // Ganesh ji in a gold arch
+  const aw = W*0.40, ah = Math.min(aw * 1.32, H*0.38);
+  const ax = (W - aw)/2, ay = H*0.125;
+  if(ganesha){
+    ctx.save();
+    archPath(ctx, ax, ay, aw, ah); ctx.clip();
+    // cover-fit; use the top ~92% of the photo (its bottom edge has a white strip)
+    const sh = ganesha.naturalHeight * 0.92, sw = ganesha.naturalWidth;
+    const s = Math.max(aw / sw, ah / sh);
+    const dw = sw * s, dh = sh * s;
+    ctx.drawImage(ganesha, 0, 0, sw, sh, ax + (aw - dw)/2, ay + (ah - dh)/2, dw, dh);
+    ctx.restore();
+  }
+  ctx.strokeStyle = C.gold;
+  ctx.lineWidth = u*0.7; archPath(ctx, ax, ay, aw, ah); ctx.stroke();
+  ctx.lineWidth = u*0.15; archPath(ctx, ax - u*1.3, ay - u*1.3, aw + u*2.6, ah + u*2.6); ctx.stroke();
+
+  // "To," + three ruled lines (name, & Family, place)
+  const left = W*0.13, lineL = W*0.13, lineR = W*0.87;
+  const toY = ay + ah + H*0.085;
+  const gap = u*11;
+  const rows = [toY + gap*1.05, toY + gap*2.05, toY + gap*3.05];
+
+  ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = C.handInk;
+  ctx.font = `700 ${u*6}px ${HAND}`;
+  ctx.fillText(COVER.toLine, left, toY);
+
+  ctx.strokeStyle = C.ink; ctx.lineWidth = u*0.18;
+  rows.forEach(y => { ctx.beginPath(); ctx.moveTo(lineL, y + u*1); ctx.lineTo(lineR, y + u*1); ctx.stroke(); });
+
+  const writeOnLine = (text, y, max) => {
+    if(!text) return;
+    const size = fitFont(ctx, text, HAND, 700, max, lineR - lineL - u*4);
+    ctx.font = `700 ${size}px ${HAND}`;
+    ctx.fillStyle = C.handInk; ctx.textAlign = "center";
+    ctx.fillText(text, (lineL + lineR)/2, y - u*0.6);
+    ctx.textAlign = "left";
+  };
+  writeOnLine(d.name, rows[0], u*7);
+  if(d.family) writeOnLine(COVER.family, rows[1], u*5.8);
+  writeOnLine(d.place, rows[d.family ? 2 : 1], u*5.8);
+  return c;
+}
+
+/* ---------- Build PDF: name page + invitation ---------- */
+async function generate(){
+  const clean = v => v.trim().replace(/\s+/g, " ");
+  const data = { name: clean($("guestName").value), family: $("withFamily").checked, place: clean($("guestPlace").value) };
+  if(!data.name || !invitationBytes) return;
+  $("generateBtn").disabled = true;
+  setStatus($("genStatus"), "Generating…");
+  try{
+    const allText = [data.name, data.place, COVER.family].join(" ");
+    await Promise.all([
+      document.fonts.load(`700 40px "Kalam"`, allText),
+      document.fonts.load(`700 40px "Kalam"`, COVER.toLine),
+      document.fonts.load(`40px "Tiro Devanagari Hindi"`, COVER.blessing)
+    ]).catch(() => {});
+
+    const ganesha = await ganeshaReady;
+    let pngUrl, note = "";
+    try{
+      pngUrl = drawCover(data, ganesha).toDataURL("image/png");
+    }catch{
+      // Opened as a local file: the browser blocks using the image, so draw without it
+      pngUrl = drawCover(data, null).toDataURL("image/png");
+      note = " (Ganesh ji image needs the page opened via the local server.)";
+    }
+    if(!ganesha) note = " (Ganesh ji image not found at " + GANESHA_IMG + ".)";
+    $("coverPreview").src = pngUrl;
+
+    const { PDFDocument } = PDFLib;
+    const out = await PDFDocument.create();
+    const src = await PDFDocument.load(invitationBytes);
+    const png = await out.embedPng(pngUrl);
+    out.addPage([pageSize.w, pageSize.h]).drawImage(png, { x: 0, y: 0, width: pageSize.w, height: pageSize.h });
+    (await out.copyPages(src, src.getPageIndices())).forEach(p => out.addPage(p));
+    out.setTitle(`Wedding Invitation – ${data.name}`);
+
+    const bytes = await out.save();
+    const fileName = `Wedding Invitation - ${data.name.replace(/[\\/:*?"<>|]/g, "")}.pdf`;
+    const blob = new Blob([bytes], { type: "application/pdf" });
+    if(currentUrl) URL.revokeObjectURL(currentUrl);
+    currentUrl = URL.createObjectURL(blob);
+
+    $("pdfPreview").src = currentUrl;
+    $("downloadBtn").href = currentUrl; $("downloadBtn").download = fileName;
+    $("openBtn").href = currentUrl;
+    $("previewCard").hidden = false;
+    setStatus($("genStatus"), `Ready: “${fileName}”. Check the preview below.` + note, note ? "" : "ok");
+    $("previewCard").scrollIntoView({ behavior: "smooth", block: "start" });
+  }catch(e){
+    setStatus($("genStatus"), "Something went wrong: " + e.message, "err");
+  }finally{
+    $("generateBtn").disabled = false;
+  }
+}
+
+$("nameForm").addEventListener("submit", e => { e.preventDefault(); generate(); });
+</script>
+</body>
+</html>
